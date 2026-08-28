@@ -1,0 +1,55 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+web/node_modules/
+web/dist/
+
+# Build outputs and runtime data
+build/
+dist/
+.local-data/
+data/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Local model files
+*.gguf
+*.safetensors
+*.bin
+
+# Personal Vault content must never enter this public source repository
+vault/
+00_Inbox/
+01_Sources/
+02_Knowledge/
+03_Topics/
+04_Outputs/
+05_Review/
+06_Skills/
+99_Attachments/
+.obsidian/
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

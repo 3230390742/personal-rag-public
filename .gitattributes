@@ -1,0 +1,8 @@
+# Windows 启动脚本必须用 CRLF，否则 cmd.exe 解析 goto/标签会出错
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.py text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf

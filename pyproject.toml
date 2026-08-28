@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "personal-rag"
+version = "0.1.4"
+description = "Local-first personal RAG knowledge base with DeepSeek answer generation"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "beautifulsoup4>=4.12,<5",
+  "fastapi>=0.110,<1",
+  "httpx>=0.28,<1",
+  "jieba>=0.42,<1",
+  "numpy>=1.26,<3",
+  "openai>=1.60,<3",
+  "openpyxl>=3.1,<4",
+  "pillow>=12.3,<13",
+  "portalocker>=3.2,<4",
+  "pymupdf>=1.25,<2",
+  "python-docx>=1.1,<2",
+  "python-dotenv>=1.0,<2",
+  "python-pptx>=1.0,<2",
+  "PyYAML>=6,<7",
+  "qdrant-client>=1.14,<2",
+  "sentence-transformers>=3.4,<6",
+  "setuptools>=83,<84",
+  "uvicorn>=0.29,<1",
+]
+
+[project.optional-dependencies]
+desktop = [
+  "pywebview>=5,<6",
+  "pyinstaller>=6,<7",
+]
+dev = [
+  "pytest>=8.3,<10",
+  "pytest-cov>=6,<8",
+  "ruff>=0.11,<1",
+]
+
+[project.scripts]
+personal-rag = "personal_rag.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/personal_rag"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+# Must track the lower bound of requires-python: py312 would let UP rules
+# suggest syntax that fails on 3.11.
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

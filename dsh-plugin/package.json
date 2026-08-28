@@ -1,0 +1,35 @@
+{
+  "name": "dsh-personal-knowledge-base",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness plugin: search and read the local AI research knowledge base.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "personal-knowledge-base"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,5 @@
+# Host row over the web profile. The package name resolves from the
+# profile node_modules after `dsh plugin --profile web add link:<path>`.
+- insert:
+    - id: personal-knowledge-base
+      name: dsh-personal-knowledge-base

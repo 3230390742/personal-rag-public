@@ -425,10 +425,12 @@ function Assert-WebLauncherPreflight {
     [void](Assert-WebOrdinaryDirectory (Join-Path $ProjectRoot 'web'))
     [void](Assert-WebOrdinaryDirectory (Join-Path $ProjectRoot 'scripts'))
     $lockPath = Join-Path $ProjectRoot 'STABILITY_LOCK.md'
-    [void](Assert-WebOrdinaryFile $lockPath)
-    $lockText = Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8
-    if ($lockText -match '(?m)^状态：`ACTIVE`\s*$') {
-        Throw-WebLauncherFailure "web_launcher_stability_lock_active"
+    if (Test-Path -LiteralPath $lockPath) {
+        [void](Assert-WebOrdinaryFile $lockPath)
+        $lockText = Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8
+        if ($lockText -match '(?m)^状态：`ACTIVE`\s*$') {
+            Throw-WebLauncherFailure "web_launcher_stability_lock_active"
+        }
     }
     [void](Assert-WebOrdinaryFile (Join-Path $ProjectRoot 'scripts\start_personal_rag_web.ps1'))
     $venv = Join-Path $ProjectRoot '.venv'
@@ -504,12 +506,16 @@ function Test-WebStatusShape {
         return $false
     }
     $names = @($Status.profiles.PSObject.Properties.Name)
+    $allowedStates = @('empty', 'ready')
     return (
         'ai_research' -in $names -and
         'personal_memory' -in $names -and
-        [string]$Status.profiles.ai_research.state -eq 'ready' -and
-        [string]$Status.profiles.personal_memory.state -eq 'ready' -and
-        $Status.profiles.personal_memory.cloud_allowed -eq $false
+        'ai_activity' -in $names -and
+        [string]$Status.profiles.ai_research.state -in $allowedStates -and
+        [string]$Status.profiles.personal_memory.state -in $allowedStates -and
+        [string]$Status.profiles.ai_activity.state -in $allowedStates -and
+        $Status.profiles.personal_memory.cloud_allowed -eq $false -and
+        $Status.profiles.ai_activity.cloud_allowed -eq $false
     )
 }
 
@@ -545,23 +551,19 @@ function Get-WebListenerRecords {
 function Start-WebHealthProbe {
     param(
         [Parameter(Mandatory)][string]$ResultPath,
-        [Parameter(Mandatory)][string]$StopScript
+        [Parameter(Mandatory)][string]$StopScript,
+        [Parameter(Mandatory)][string]$LauncherScript
     )
-    return Start-Job -ArgumentList $ResultPath, $StopScript -ScriptBlock {
-        param($ResultPath, $StopScript)
+    return Start-Job -ArgumentList $ResultPath, $StopScript, $LauncherScript -ScriptBlock {
+        param($ResultPath, $StopScript, $LauncherScript)
+        . $LauncherScript -LibraryOnly
         $deadline = [datetime]::UtcNow.AddSeconds(120)
         while ([datetime]::UtcNow -lt $deadline) {
             try {
                 $status = Invoke-RestMethod `
                     -Uri 'http://127.0.0.1:8010/api/status' `
                     -TimeoutSec 3
-                $names = @($status.profiles.PSObject.Properties.Name)
-                if ([string]$status.version -and
-                    'ai_research' -in $names -and
-                    'personal_memory' -in $names -and
-                    [string]$status.profiles.ai_research.state -eq 'ready' -and
-                    [string]$status.profiles.personal_memory.state -eq 'ready' -and
-                    $status.profiles.personal_memory.cloud_allowed -eq $false) {
+                if (Test-WebStatusShape -Status $status) {
                     try {
                         Start-Process -FilePath 'http://127.0.0.1:8010/' | Out-Null
                         [IO.File]::WriteAllText(
@@ -612,7 +614,11 @@ function Invoke-NewWebServer {
     $resultPath = Join-Path `
         ([IO.Path]::GetTempPath()) `
         ('pkb-web-probe-' + [guid]::NewGuid().ToString('N') + '.txt')
-    $job = Start-WebHealthProbe -ResultPath $resultPath -StopScript $StopScript
+    $launcherScript = Join-Path $ProjectRoot 'scripts\start_personal_rag_web.ps1'
+    $job = Start-WebHealthProbe `
+        -ResultPath $resultPath `
+        -StopScript $StopScript `
+        -LauncherScript $launcherScript
     $exitCode = 1
     try {
         Set-Location $ProjectRoot

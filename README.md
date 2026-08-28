@@ -37,6 +37,8 @@ uv run personal-rag serve --host 127.0.0.1 --port 8010
 
 然后访问 `http://127.0.0.1:8010`。
 
+Windows 用户完成上述环境安装后，也可以直接双击 `启动知识库.cmd`；需要停止时双击 `停止知识库.cmd`。
+
 首次运行前请修改 `.env`，把 `RAG_VAULT_ROOT` 指向一个符合应用目录约定的本地 Obsidian Vault。索引与个人记忆 profile 必须位于 Vault 之外并保持物理隔离。
 
 ## 前端检查

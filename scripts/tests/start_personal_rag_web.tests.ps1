@@ -4,8 +4,12 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$functionsBeforeLoad = @(Get-Command -CommandType Function | ForEach-Object Name)
 $launcher = Join-Path $PSScriptRoot '..\start_personal_rag_web.ps1'
 . $launcher -LibraryOnly
+$launcherFunctions = @(Get-Command -CommandType Function |
+        Where-Object { $_.Name -notin $functionsBeforeLoad } |
+        ForEach-Object Name)
 
 $failures = [Collections.Generic.List[string]]::new()
 
@@ -38,30 +42,14 @@ try {
     }
     Assert-True `
         -Condition ($null -eq $preflightError) `
-        -Name 'public checkout does not require a private stability-lock file'
+        -Name 'public checkout preflight requires only public runtime files'
 
-    $activeLockMarker = [string]([char]0x72B6) +
-        [char]0x6001 +
-        [char]0xFF1A +
-        [char]0x60 +
-        'ACTIVE' +
-        [char]0x60 +
-        [Environment]::NewLine
-    [IO.File]::WriteAllText(
-        (Join-Path $fixture 'STABILITY_LOCK.md'),
-        $activeLockMarker,
-        [Text.UTF8Encoding]::new($false)
-    )
-    $activeLockError = $null
-    try {
-        Assert-WebLauncherPreflight -ProjectRoot $fixture
-    }
-    catch {
-        $activeLockError = $_.Exception.Message
-    }
+    $machinePolicyFunctions = @($launcherFunctions | Where-Object {
+            $_ -match '(?i)resource|workload|stability'
+        })
     Assert-True `
-        -Condition ($activeLockError -eq 'web_launcher_stability_lock_active') `
-        -Name 'an explicit active stability lock remains fail closed'
+        -Condition ($machinePolicyFunctions.Count -eq 0) `
+        -Name 'public launcher contains no private machine resource policy'
 
     $emptyStatus = [pscustomobject]@{
         version = '0.1.4'

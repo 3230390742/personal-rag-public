@@ -5,9 +5,6 @@
 > [!IMPORTANT]
 > 这是源码仓库，不是开箱即用的安装包。仓库不包含你的 Obsidian Vault、索引、模型、API Key 或个人数据。第一次使用前必须完成下面的环境安装、`.env` 配置和索引初始化。
 
-> [!WARNING]
-> 运行 `uv sync`、首次索引、前端构建、桌面构建或启动新服务前，确保可用物理内存至少 12 GiB、commit headroom 至少 20 GiB，并且没有竞争中的 Python、测试、模型、构建或视频编码负载。Windows 一键启动器会自动检查这些条件并在不足时安全拒绝启动；手动运行其他重负载命令前请先执行下方资源预检。
-
 ## 功能概览
 
 - 为本地 Markdown / Obsidian Vault 建立隔离的向量索引；
@@ -30,8 +27,6 @@
 | Node.js | 20 或更高版本 | 必须同时包含 npm，用于 React 前端 |
 | Obsidian | 可选 | Vault 本质是普通 Markdown 目录，不安装 Obsidian 也能运行 |
 | 磁盘空间 | 建议至少预留 10 GiB | Python 依赖、前端依赖和 Hugging Face 模型缓存会占用空间，实际大小取决于模型 |
-| 内存 | 启动新负载时至少 12 GiB 可用 | 这是启动器的安全门槛，不是总内存容量 |
-| Commit headroom | 至少 20 GiB | 建议启用 Windows 系统管理的分页文件 |
 
 可以使用 `winget` 安装 Git 和 Node.js：
 
@@ -56,31 +51,6 @@ npm --version
 ```
 
 如果命令无法识别，请先重新登录 Windows；仍无效时检查对应程序是否已加入 `PATH`。
-
-### 资源预检
-
-在安装 Python 依赖、建立索引或构建程序前，先执行：
-
-```powershell
-$operatingSystem = Get-CimInstance Win32_OperatingSystem
-$memoryCounters = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory
-
-$freePhysicalGiB = [math]::Round(
-    $operatingSystem.FreePhysicalMemory * 1KB / 1GB,
-    2
-)
-$commitHeadroomGiB = [math]::Round(
-    ($memoryCounters.CommitLimit - $memoryCounters.CommittedBytes) / 1GB,
-    2
-)
-
-[pscustomobject]@{
-    FreePhysicalGiB = $freePhysicalGiB
-    CommitHeadroomGiB = $commitHeadroomGiB
-}
-```
-
-只有 `FreePhysicalGiB >= 12` 且 `CommitHeadroomGiB >= 20` 时才继续重负载步骤。若 commit headroom 不足，可在 Windows 的“查看高级系统设置 → 性能 → 高级 → 虚拟内存”中启用“自动管理所有驱动器的分页文件大小”，重启后重新检查。安装和索引期间不要同时运行其他模型、Python、前端构建或视频编码任务。
 
 ## 快速开始
 
@@ -288,11 +258,10 @@ uv run personal-rag status --profile ai_research
 启动器会依次完成以下工作：
 
 1. 验证 `.venv`、脚本和目录是否存在；
-2. 检查可用内存、commit headroom 和竞争负载；
-3. 检查前端源码与依赖指纹；
-4. 必要时自动执行 `npm ci` 和 Vite build；
-5. 在 `127.0.0.1:8010` 前台启动 FastAPI；
-6. 状态接口可用后自动打开默认浏览器。
+2. 检查前端源码与依赖指纹；
+3. 必要时自动执行 `npm ci` 和 Vite build；
+4. 在 `127.0.0.1:8010` 前台启动 FastAPI；
+5. 状态接口可用后自动打开默认浏览器。
 
 服务只监听本机回环地址，不会直接暴露到局域网或公网。启动窗口必须保持打开。
 
@@ -414,8 +383,6 @@ uv sync --python 3.12 --extra dev
 | `test vault root must be an existing plain directory` | `RAG_VAULT_ROOT` 不存在或不是普通目录 | 创建目录，避免使用符号链接、junction 或异常挂载点 |
 | `vault and profile roots must be physically isolated` | Vault 与 profile 路径重叠 | 把三个 profile 移到 Vault 外，并确保彼此不嵌套 |
 | `web_launcher_directory_missing` | `.venv` 或必要目录不存在 | 在仓库根目录重新执行 `uv sync --python 3.12 --extra dev` |
-| `web_launcher_resource_gate_blocked` | 可用内存或 commit headroom 不足 | 关闭重负载程序，启用系统管理分页文件后重试 |
-| `web_launcher_competing_workload` | 检测到其他 Python、测试、模型、构建或编码负载 | 等其他任务结束后再启动，避免并行运行重负载 |
 | `web_launcher_port_in_use` | 8010 被其他程序占用 | 运行 `Get-NetTCPConnection -LocalPort 8010 -State Listen`，关闭对应程序 |
 | `web_build_tool_missing` | Node.js/npm 未安装或不在 `PATH` | 安装 Node.js 20+，重新打开 PowerShell |
 | `web_dependency_install_failed` | npm 下载失败或依赖不完整 | 检查网络，然后运行 `npm --prefix web ci` 查看完整错误 |
@@ -463,7 +430,7 @@ npm --prefix dsh-plugin test
 
 ## 构建桌面程序（可选）
 
-公开仓库不提供预编译 EXE。需要自行构建时，先确认满足资源门槛并安装桌面额外依赖：
+公开仓库不提供预编译 EXE。需要自行构建时，先安装桌面额外依赖：
 
 ```powershell
 uv sync --python 3.12 --extra dev --extra desktop

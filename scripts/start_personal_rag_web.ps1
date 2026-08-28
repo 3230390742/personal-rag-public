@@ -275,16 +275,6 @@ function Write-WebBuildReceipt {
     }
 }
 
-function Assert-WebResourceValues {
-    param(
-        [Parameter(Mandatory)][double]$AvailablePhysicalGiB,
-        [Parameter(Mandatory)][double]$CommitHeadroomGiB
-    )
-    if ($AvailablePhysicalGiB -lt 12 -or $CommitHeadroomGiB -lt 20) {
-        Throw-WebLauncherFailure "web_launcher_resource_gate_blocked"
-    }
-}
-
 function Get-WebVerifiedApplication {
     param([Parameter(Mandatory)][string]$Name)
     $commands = @(Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue)
@@ -339,53 +329,19 @@ function Write-WebDependencyStamp {
     [void](Assert-WebOrdinaryFile $stamp)
 }
 
-function Assert-NoCompetingWebWorkload {
-    $blocked = @(
-        'python.exe',
-        'pythonw.exe',
-        'pytest.exe',
-        'ruff.exe',
-        'ffmpeg.exe',
-        'pyinstaller.exe',
-        'iscc.exe'
-    )
-    $processes = @(Get-CimInstance Win32_Process | Where-Object {
-            $_.ProcessId -ne $PID -and (
-                $_.Name -in $blocked -or
-                ($_.Name -eq 'node.exe' -and
-                    [string]$_.CommandLine -match '(?i)vite|vitest|tsc|npm-cli.*\s(ci|test|build)(\s|$)')
-            )
-        })
-    if ($processes.Count -ne 0) {
-        Throw-WebLauncherFailure "web_launcher_competing_workload"
-    }
-}
-
-function Assert-WebRuntimeResourceGate {
-    $os = Get-CimInstance Win32_OperatingSystem
-    $availablePhysicalGiB = [double]$os.FreePhysicalMemory * 1KB / 1GB
-    $commitHeadroomGiB = [double]$os.FreeVirtualMemory * 1KB / 1GB
-    Assert-WebResourceValues `
-        -AvailablePhysicalGiB $availablePhysicalGiB `
-        -CommitHeadroomGiB $commitHeadroomGiB
-    Assert-NoCompetingWebWorkload
-}
-
 function Invoke-WebBuild {
     param(
         [Parameter(Mandatory)][string]$WebRoot,
         [Parameter(Mandatory)]$Snapshot,
         [Parameter(Mandatory)][string]$NpmPath,
         [Parameter(Mandatory)][string]$NodeVersion,
-        [Parameter(Mandatory)][string]$NpmVersion,
-        [scriptblock]$ResourceGate = { Assert-WebRuntimeResourceGate }
+        [Parameter(Mandatory)][string]$NpmVersion
     )
     [void](Assert-WebOrdinaryDirectory $WebRoot)
     [void](Assert-WebOrdinaryFile $NpmPath)
     if (-not (Test-WebDependencyCurrent `
                 -WebRoot $WebRoot `
                 -DependencySha256 $Snapshot.dependency_sha256)) {
-        & $ResourceGate
         & $NpmPath --prefix $WebRoot ci
         if ($LASTEXITCODE -ne 0) {
             Throw-WebLauncherFailure "web_dependency_install_failed"
@@ -398,7 +354,6 @@ function Invoke-WebBuild {
             -WebRoot $WebRoot `
             -DependencySha256 $Snapshot.dependency_sha256
     }
-    & $ResourceGate
     & $NpmPath --prefix $WebRoot run build
     if ($LASTEXITCODE -ne 0) {
         Throw-WebLauncherFailure "web_build_failed"
@@ -424,19 +379,8 @@ function Assert-WebLauncherPreflight {
     [void](Assert-WebOrdinaryDirectory $ProjectRoot)
     [void](Assert-WebOrdinaryDirectory (Join-Path $ProjectRoot 'web'))
     [void](Assert-WebOrdinaryDirectory (Join-Path $ProjectRoot 'scripts'))
-    $lockPath = Join-Path $ProjectRoot 'STABILITY_LOCK.md'
-    if (Test-Path -LiteralPath $lockPath) {
-        [void](Assert-WebOrdinaryFile $lockPath)
-        $lockText = Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8
-        if ($lockText -match '(?m)^状态：`ACTIVE`\s*$') {
-            Throw-WebLauncherFailure "web_launcher_stability_lock_active"
-        }
-    }
     [void](Assert-WebOrdinaryFile (Join-Path $ProjectRoot 'scripts\start_personal_rag_web.ps1'))
     $venv = Join-Path $ProjectRoot '.venv'
-    if (Test-Path -LiteralPath $venv -PathType Leaf) {
-        Throw-WebLauncherFailure "web_launcher_stability_lock_active"
-    }
     [void](Assert-WebOrdinaryDirectory $venv)
     [void](Assert-WebOrdinaryFile (Join-Path $venv 'Scripts\python.exe'))
     [void](Assert-WebOrdinaryFile (Join-Path $ProjectRoot 'scripts\stop_personal_rag.ps1'))
@@ -610,7 +554,6 @@ function Invoke-NewWebServer {
         [Parameter(Mandatory)][string]$PythonPath,
         [Parameter(Mandatory)][string]$StopScript
     )
-    Assert-WebRuntimeResourceGate
     $resultPath = Join-Path `
         ([IO.Path]::GetTempPath()) `
         ('pkb-web-probe-' + [guid]::NewGuid().ToString('N') + '.txt')
@@ -696,7 +639,6 @@ function Invoke-PersonalRagWebLauncher {
         -ListenerPresent $false
     if ($decision -eq 'build') {
         Write-Host '前端输入已变化，开始受控构建。'
-        Assert-WebRuntimeResourceGate
         $node = Get-WebVerifiedApplication 'node'
         $npm = Get-WebVerifiedApplication 'npm'
         $nodeVersion = Get-WebApplicationVersion $node
@@ -721,9 +663,6 @@ function Invoke-PersonalRagWebLauncher {
 function Get-WebLauncherMessage {
     param([Parameter(Mandatory)][string]$Code)
     $messages = @{
-        web_launcher_stability_lock_active = '个人知识库稳定锁仍生效，未启动任何运行时。'
-        web_launcher_resource_gate_blocked = '当前内存或 commit headroom 未达到安全门槛。'
-        web_launcher_competing_workload = '检测到并发 Python、测试、模型、构建或编码负载。'
         web_launcher_port_in_use = '8010 端口由其他程序或身份不明的进程占用。'
         web_launcher_listener_identity_invalid = '8010 存在多个监听者或非 loopback 监听者。'
         web_launcher_running_build_stale = '当前服务仍在运行且前端源码已变化，请先正常关闭后重试。'
